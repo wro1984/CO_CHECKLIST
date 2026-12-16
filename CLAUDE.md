@@ -67,6 +67,12 @@ Linux 162 (coletor, cron) ──► PostgreSQL .242 ──► MAPI (checklist_ap
 10. **A imagem de compartilhar leva só números já abertos na tela** (nada de matrícula, login ou texto de consulta; o teste confere). Sai em tema claro,
     1080 px de largura lógica e escala 2 (2160 px).
 
+## Histórico do Magic (aba Magic)
+
+`magic_<frente>_hist` = `{periodo: {categoria: [[bloco, total]]}}`, períodos `HOJE`, `D7`, `D14`, `D21`. **Na VLAN, os dias anteriores vêm da view materializada do dashboard
+e só trazem o total (categoria `Total`)**; o HOJE vem das tabelas, por resultado. Quando isso acontece (`S.soPorTotal`), a tela **não mostra o filtro por categoria** (ele zeraria os
+dias anteriores) e avisa "os dias anteriores vêm só pelo total"; o gráfico e a tabela comparam os totais. PSA e TV seguem com categorias em todos os períodos.
+
 ## Formato do JSON aberto (o que a tela usa)
 
 `{v:1, coletado_em, fonte_id, fila:{aguardando, executando}, aguardando_frente, execucao_frente, hoje_frente, rede_magic ({FRENTE: n}),

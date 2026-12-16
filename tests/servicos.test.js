@@ -117,3 +117,19 @@ test('fixture do MAPI: os blocos novos vêm no formato que o app lê', () => {
   assert.strictEqual(S.parteDoTotal(25, 100), 25);
   assert.strictEqual(S.parteDoTotal(1, 0), null);
 });
+
+test('magic: histórico só por total (D-7/14/21 da VLAN) não vira filtro por categoria e soma certo', () => {
+  const V = { HOJE: { Corrigido: [[0, 5], [1, 5]], 'Sem falhas': [[1, 2]] }, D7: { Total: [[0, 4], [1, 9]] }, D14: { Total: [[1, 6]] } };
+  assert.strictEqual(S.soPorTotal(V), true);
+  assert.deepStrictEqual(S.categoriasFiltro(V), []);
+  assert.strictEqual(S.vetor(V, 'HOJE', null)[1], 7);                          // hoje: todas as categorias somadas
+  assert.strictEqual(S.vetor(V, 'D7', null)[1], 9);
+  const c = S.comparativo(V, null, '2026-12-16T00:15:00');                      // até o bloco 1
+  assert.deepStrictEqual(c.map(x => x.total), [12, 13, 6, 0]);
+  assert.ok(Math.abs(c[1].difPct - (100 * (12 - 13) / 13)) < 1e-9);
+  // PSA/TV (todos os períodos com categorias) continuam filtráveis, mesmo que um dia não tenha uma das categorias
+  assert.strictEqual(S.soPorTotal(H), false);
+  assert.deepStrictEqual(S.categoriasFiltro(H), ['A', 'B']);
+  assert.strictEqual(S.soPorTotal({ HOJE: { Total: [[0, 1]] }, D7: { Total: [[0, 1]] } }), false);   // tudo Total: nada a esconder
+  assert.strictEqual(S.soPorTotal(null), false);
+});

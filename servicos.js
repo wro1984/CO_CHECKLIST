@@ -79,6 +79,18 @@
     return out;
   }
 
+  /**
+   * O histórico tem períodos só com o total (categoria "Total": D-7/14/21 da VLAN vêm da view do dashboard, que não divide por resultado)
+   * ao lado de outros com categorias (HOJE)? Aí filtrar por categoria zeraria os dias anteriores: a tela mostra só o total.
+   */
+  function soPorTotal(hist) {
+    const chaves = PERIODOS.filter(p => hist && hist[p]).map(p => Object.keys(hist[p]));
+    return chaves.some(k => k.length && k.every(c => c === 'Total')) && chaves.some(k => k.some(c => c !== 'Total'));
+  }
+
+  /** As categorias que podem virar filtro na tela (nenhuma quando o histórico é só por total). */
+  const categoriasFiltro = hist => (soPorTotal(hist) ? [] : categorias(hist));
+
   /** Vetor de 96 blocos (15 min) de um período; `cat` null = todas as categorias somadas. */
   function vetor(hist, periodo, cat) {
     const v = new Array(96).fill(0);
@@ -125,7 +137,7 @@
   /** Percentual de um item do dia ("Carga OK" 40 de 100) em %, ou null. */
   const parteDoTotal = (v, total) => (total > 0 && v != null ? 100 * v / total : null);
 
-  const api = { manobra, manobraPontos, ehDeHoje, robo, EXITO, categorias, vetor, slotAgora, comparativo, seriesLinhas, rotulosSlots, parteDoTotal, ns,
+  const api = { manobra, manobraPontos, ehDeHoje, robo, EXITO, categorias, soPorTotal, categoriasFiltro, vetor, slotAgora, comparativo, seriesLinhas, rotulosSlots, parteDoTotal, ns,
     PERIODOS, NOME_PERIODO, FRENTES_MAGIC };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CKAServicos = api;
 })(typeof self !== 'undefined' ? self : globalThis);

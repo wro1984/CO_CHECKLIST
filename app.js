@@ -14,7 +14,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '1.6.0';
+  const APP_VERSION = '1.6.1';
   const CHAVE_AUTO = 'co-checklist-auto';          // intervalo escolhido neste aparelho (segundos; 0 = manual)
   const MARCA_PUSH = 'co-checklist-push';          // última inscrição entregue ao MAPI (localStorage): não reenviar à toa
   const HUB_URL = new URL('/', location.href).href;
@@ -372,14 +372,14 @@
     const hist = d['magic_' + f + '_hist'];
     const chipsF = `<div class="chips-f" role="group" aria-label="Frente do Magic">${S.FRENTES_MAGIC.map(([k, nome]) => `<button type="button" data-mgf="${k}" aria-pressed="${k === f}">${esc(nome)}</button>`).join('')}</div>`;
     if (!hist) return sec('Comparativo do dia', 'mg_comp', `${chipsF}${indisp('magic_' + f + '_hist', d)}`);
-    const cats = S.categorias(hist);
+    const cats = S.categoriasFiltro(hist);
     if (ESTADO.mgCat && !cats.includes(ESTADO.mgCat)) ESTADO.mgCat = null;
     const cat = ESTADO.mgCat;
     const chipsC = cats.length > 1 ? `<div class="chips-f" role="group" aria-label="Categoria"><button type="button" data-mgc="" aria-pressed="${cat == null}">Todas</button>${cats.map((c, i) => `<button type="button" data-mgc="${i}" aria-pressed="${c === cat}">${esc(c)}</button>`).join('')}</div>` : '';
     const cmp = S.comparativo(hist, cat, d.coletado_em);
         const linhas = cmp.map(x => `<tr><td><i class="pt" style="background:var(${COR_PERIODO[x.periodo]})"></i>${esc(x.nome)}</td><td class="num">${esc(n(x.total))}</td><td class="num">${x.difPct == null ? '—' : esc((x.difPct > 0 ? '+' : '') + pct(x.difPct))}</td></tr>`).join('');
     const leg = `<div class="leg2">${S.PERIODOS.filter(p => hist[p]).map(p => `<span><i style="background:var(${COR_PERIODO[p]})"></i>${esc(S.NOME_PERIODO[p])}</span>`).join('')}</div>`;
-    const corpo = `${chipsF}${chipsC}${graficoMagic(hist, cat, d.coletado_em)}${leg}<div class="leit" id="leit-mg">${leituraMagic(hist, cat)}</div>
+    const corpo = `${chipsF}${chipsC}${S.soPorTotal(hist) ? '<div class="leit">Os dias anteriores vêm só pelo total (sem divisão por resultado).</div>' : ''}${graficoMagic(hist, cat, d.coletado_em)}${leg}<div class="leit" id="leit-mg">${leituraMagic(hist, cat)}</div>
       <table class="mtab"><thead><tr><th>Até as ${esc(horaBloco(S.slotAgora(d.coletado_em)))}</th><th>Total</th><th>Hoje vs dia</th></tr></thead><tbody>${linhas}</tbody></table>`;
     return sec(`Comparativo do dia · ${nomeF[f]}`, 'mg_comp', corpo);
   }
@@ -498,7 +498,7 @@
     const mc = ev.target.closest('[data-mgc]');
     if (mc) {
       const hist = dados && dados['magic_' + ESTADO.mgFrente + '_hist'];
-      ESTADO.mgCat = mc.dataset.mgc === '' || !hist ? null : (S.categorias(hist)[Number(mc.dataset.mgc)] || null);
+      ESTADO.mgCat = mc.dataset.mgc === '' || !hist ? null : (S.categoriasFiltro(hist)[Number(mc.dataset.mgc)] || null);
       desenhar();
       return;
     }
