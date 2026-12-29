@@ -131,5 +131,5 @@ test('compartilhar: a linha da limpeza de dispositivo só aparece com o bloco do
   const sem = L.textoCompartilhar(d('09:00', {}), Date.now());
   assert.ok(!sem.includes('Limpeza de dispositivo'));
   const com = L.textoCompartilhar(d('09:00', { magic_limpeza: { SUCESSO: 4, NENHUM: 3, FALHA: 7, TOTAL: 14 } }), Date.now());
-  assert.ok(com.includes('Limpeza de dispositivo hoje: 14 (sucesso 4 · nenhum equipamento 3 · falha 7)'));
+  assert.ok(com.includes('Limpeza de dispositivo hoje: 14 (sucesso 4 · equip. não encontrado 3 · falha 7)'));
 });

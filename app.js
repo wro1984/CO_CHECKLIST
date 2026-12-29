@@ -57,7 +57,7 @@
     mg_vlan: 'Execuções do Magic de hoje (VLAN) por resultado: corrigido, sem falhas ou falha na execução. O total conta também as demais (duplicado, já registrado).',
     mg_psa: 'Validações de carga do PSA de hoje, por situação (as mesmas contas do dashboard MAGIC do Grafana). Um mesmo registro pode contar em mais de uma linha.',
     mg_tv: 'Validações de TV de hoje: corrigido, sem falhas e quem não digitou a atividade.',
-    mg_limpeza: 'Limpeza de dispositivo (HGU e STB) feita pelo Magic hoje. Sucesso = limpeza executada; Nenhum equipamento = a limpeza rodou e não havia o que limpar; Falha = não foi possível (veja os motivos). Os números vêm da base da ação, sem serial nem dado de cliente.',
+    mg_limpeza: 'Limpeza de dispositivo (HGU e STB) feita pelo Magic hoje. Sucesso = limpeza executada; Equip. não encontrado = a limpeza rodou e não havia equipamento para limpar; Falha = não foi possível (veja os motivos). Os números vêm da base da ação, sem serial nem dado de cliente.',
     mg_comp: 'Compara hoje com o mesmo dia da semana, 7, 14 e 21 dias atrás, em blocos de 15 min. A tabela soma cada dia só até a hora de agora, para a comparação ser justa. Escolha a frente e a categoria acima.',
     maquina: 'CPU e memória medidos na própria máquina da API (memória = 1 − disponível ÷ total). Verde abaixo de 70%, amarelo a partir de 70%, vermelho a partir de 90%.'
   };
@@ -394,8 +394,8 @@
   function secLimpeza(d) {
     const x = S.limpeza(d);
     if (!x) return sec('Limpeza de dispositivo · hoje', 'mg_limpeza', indisp('limpeza', d));
-    const cartoes = kpisHoje(x.tot, [['SUCESSO', 'Sucesso', 'ok'], ['NENHUM', 'Nenhum equipamento'], ['FALHA', 'Falha', x.tot.FALHA > 0 ? 'bad' : ''], ['TOTAL', 'Total']]);
-    const porTipo = x.tipos.length ? `<h4>Por equipamento</h4><table class="mtab"><thead><tr><th>Tipo</th><th>Sucesso</th><th>Nenhum</th><th>Falha</th><th>Total</th></tr></thead><tbody>${
+    const cartoes = kpisHoje(x.tot, [['SUCESSO', 'Sucesso', 'ok'], ['NENHUM', 'Equip. não encontrado'], ['FALHA', 'Falha', x.tot.FALHA > 0 ? 'bad' : ''], ['TOTAL', 'Total']]);
+    const porTipo = x.tipos.length ? `<h4>Por equipamento</h4><table class="mtab"><thead><tr><th>Tipo</th><th>Sucesso</th><th>Não enc.</th><th>Falha</th><th>Total</th></tr></thead><tbody>${
       x.tipos.map(t => `<tr><td>${esc(t.nome)}${t.PENDENCIAS ? ` <small class="toque">· ${esc(n(t.PENDENCIAS))} com pendências</small>` : ''}</td><td class="num">${esc(n(t.SUCESSO))}</td><td class="num">${esc(n(t.NENHUM))}</td><td class="num">${esc(n(t.FALHA))}</td><td class="num">${esc(n(t.TOTAL))}</td></tr>`).join('')}</tbody></table>` : '';
     const motivos = x.motivos.length ? `<h4>Motivos de falha</h4><table class="mtab"><thead><tr><th>Motivo</th><th>Falhas</th><th>% das falhas</th></tr></thead><tbody>${
       x.motivos.map(m => `<tr><td>${esc(m.motivo)}</td><td class="num">${esc(n(m.qtd))}</td><td class="num">${esc(pct(m.pct == null ? null : 100 * m.pct))}</td></tr>`).join('')}</tbody></table>`

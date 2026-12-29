@@ -137,7 +137,7 @@
     const mg = [['VLAN', d.magic_vlan], ['PSA', d.magic_psa], ['TV', d.magic_tv]].filter(x => x[1] && x[1].TOTAL != null);
     if (mg.length) ln.push('Magic hoje: ' + mg.map(([k, v]) => `${k} ${n(v.TOTAL)}`).join(' · '));
     const LP = S && S.limpeza(d);
-    if (LP) ln.push(`Limpeza de dispositivo hoje: ${n(LP.tot.TOTAL)} (sucesso ${n(LP.tot.SUCESSO)} · nenhum equipamento ${n(LP.tot.NENHUM)} · falha ${n(LP.tot.FALHA)})`);
+    if (LP) ln.push(`Limpeza de dispositivo hoje: ${n(LP.tot.TOTAL)} (sucesso ${n(LP.tot.SUCESSO)} · equip. não encontrado ${n(LP.tot.NENHUM)} · falha ${n(LP.tot.FALHA)})`);
     const ev = eventosDe(d);
     if (ev && ev.abertos.length) ln.push(`⚠️ ${ev.abertos.length} evento(s) aberto(s): ` + ev.abertos.map(e => e.nome + (e.chave ? ' ' + e.chave : '')).join(' · '));
     else if (ev) ln.push('✅ Nenhum evento aberto');
