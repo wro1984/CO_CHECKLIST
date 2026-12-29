@@ -14,7 +14,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '1.6.1';
+  const APP_VERSION = '1.7.0';
   const CHAVE_AUTO = 'co-checklist-auto';          // intervalo escolhido neste aparelho (segundos; 0 = manual)
   const MARCA_PUSH = 'co-checklist-push';          // última inscrição entregue ao MAPI (localStorage): não reenviar à toa
   const HUB_URL = new URL('/', location.href).href;
@@ -57,6 +57,7 @@
     mg_vlan: 'Execuções do Magic de hoje (VLAN) por resultado: corrigido, sem falhas ou falha na execução. O total conta também as demais (duplicado, já registrado).',
     mg_psa: 'Validações de carga do PSA de hoje, por situação (as mesmas contas do dashboard MAGIC do Grafana). Um mesmo registro pode contar em mais de uma linha.',
     mg_tv: 'Validações de TV de hoje: corrigido, sem falhas e quem não digitou a atividade.',
+    mg_limpeza: 'Limpeza de dispositivo (HGU e STB) feita pelo Magic hoje. Sucesso = limpeza executada; Nenhum equipamento = a limpeza rodou e não havia o que limpar; Falha = não foi possível (veja os motivos). Os números vêm da base da ação, sem serial nem dado de cliente.',
     mg_comp: 'Compara hoje com o mesmo dia da semana, 7, 14 e 21 dias atrás, em blocos de 15 min. A tabela soma cada dia só até a hora de agora, para a comparação ser justa. Escolha a frente e a categoria acima.',
     maquina: 'CPU e memória medidos na própria máquina da API (memória = 1 − disponível ÷ total). Verde abaixo de 70%, amarelo a partir de 70%, vermelho a partir de 90%.'
   };
@@ -368,9 +369,11 @@
 
   function secComparativo(d) {
     const nomeF = Object.fromEntries(S.FRENTES_MAGIC);
+    const frentes = S.frentesMagic(d);
+    if (!frentes.some(([k]) => k === ESTADO.mgFrente)) ESTADO.mgFrente = 'vlan';       // a Limpeza some do comparativo se o MAPI deixar de mandá-la
     const f = ESTADO.mgFrente;
     const hist = d['magic_' + f + '_hist'];
-    const chipsF = `<div class="chips-f" role="group" aria-label="Frente do Magic">${S.FRENTES_MAGIC.map(([k, nome]) => `<button type="button" data-mgf="${k}" aria-pressed="${k === f}">${esc(nome)}</button>`).join('')}</div>`;
+    const chipsF = `<div class="chips-f" role="group" aria-label="Frente do Magic">${frentes.map(([k, nome]) => `<button type="button" data-mgf="${k}" aria-pressed="${k === f}">${esc(nome)}</button>`).join('')}</div>`;
     if (!hist) return sec('Comparativo do dia', 'mg_comp', `${chipsF}${indisp('magic_' + f + '_hist', d)}`);
     const cats = S.categoriasFiltro(hist);
     if (ESTADO.mgCat && !cats.includes(ESTADO.mgCat)) ESTADO.mgCat = null;
@@ -387,6 +390,19 @@
   // fim do bloco de 15 min de agora (a comparação conta cada dia até aqui)
   const horaBloco = s => { if (s == null) return '—'; const m = Math.min(1439, (s + 1) * 15); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 
+  // Limpeza de dispositivo · hoje: cartões, por tipo de equipamento e motivos de falha (só contagens)
+  function secLimpeza(d) {
+    const x = S.limpeza(d);
+    if (!x) return sec('Limpeza de dispositivo · hoje', 'mg_limpeza', indisp('limpeza', d));
+    const cartoes = kpisHoje(x.tot, [['SUCESSO', 'Sucesso', 'ok'], ['NENHUM', 'Nenhum equipamento'], ['FALHA', 'Falha', x.tot.FALHA > 0 ? 'bad' : ''], ['TOTAL', 'Total']]);
+    const porTipo = x.tipos.length ? `<h4>Por equipamento</h4><table class="mtab"><thead><tr><th>Tipo</th><th>Sucesso</th><th>Nenhum</th><th>Falha</th><th>Total</th></tr></thead><tbody>${
+      x.tipos.map(t => `<tr><td>${esc(t.nome)}${t.PENDENCIAS ? ` <small class="toque">· ${esc(n(t.PENDENCIAS))} com pendências</small>` : ''}</td><td class="num">${esc(n(t.SUCESSO))}</td><td class="num">${esc(n(t.NENHUM))}</td><td class="num">${esc(n(t.FALHA))}</td><td class="num">${esc(n(t.TOTAL))}</td></tr>`).join('')}</tbody></table>` : '';
+    const motivos = x.motivos.length ? `<h4>Motivos de falha</h4><table class="mtab"><thead><tr><th>Motivo</th><th>Falhas</th><th>% das falhas</th></tr></thead><tbody>${
+      x.motivos.map(m => `<tr><td>${esc(m.motivo)}</td><td class="num">${esc(n(m.qtd))}</td><td class="num">${esc(pct(m.pct == null ? null : 100 * m.pct))}</td></tr>`).join('')}</tbody></table>`
+      : (x.tot.FALHA === 0 ? '<p class="ok-vazio">✔ Nenhuma falha hoje.</p>' : '');
+    return sec('Limpeza de dispositivo · hoje', 'mg_limpeza', cartoes + porTipo + motivos);
+  }
+
   function telaMagic(d) {
     const out = [];
     const v = d.magic_vlan, p = d.magic_psa, t = d.magic_tv;
@@ -394,6 +410,7 @@
     out.push(sec('PSA · hoje', 'mg_psa', p ? kpisHoje(p, [['CARGA_CORRIGIDA', 'Carga corrigida', 'ok'], ['CARGA_OK', 'Carga OK'], ['FALHA_AO_VALIDAR_CARGA', 'Falha ao validar carga', p.FALHA_AO_VALIDAR_CARGA > 0 ? 'bad' : ''],
       ['ATIVIDADE_INEXISTENTE', 'Atividade inexistente'], ['ATIVIDADE_NAO_INFORMADA', 'Atividade não informada'], ['WIFI_BLOQUEADO', 'Wifi bloqueado'], ['TOTAL', 'Total']]) : indisp('magic_psa', d)));
     out.push(sec('TV · hoje', 'mg_tv', t ? kpisHoje(t, [['CORRIGIDO', 'Corrigido', 'ok'], ['SEM_FALHAS', 'Sem falhas'], ['NAO_DIGITOU_ATIVIDADE', 'Não digitou atividade'], ['TOTAL', 'Total']]) : indisp('magic_tv', d)));
+    if (d.magic_limpeza || d.limpeza_detalhe || (d.parciais && d.parciais.limpeza)) out.push(secLimpeza(d));       // só aparece quando o MAPI manda (ligada lá)
     out.push(secComparativo(d));
     return out.join('');
   }

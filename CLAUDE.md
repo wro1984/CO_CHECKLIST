@@ -73,6 +73,14 @@ Linux 162 (coletor, cron) ──► PostgreSQL .242 ──► MAPI (checklist_ap
 e só trazem o total (categoria `Total`)**; o HOJE vem das tabelas, por resultado. Quando isso acontece (`S.soPorTotal`), a tela **não mostra o filtro por categoria** (ele zeraria os
 dias anteriores) e avisa "os dias anteriores vêm só pelo total"; o gráfico e a tabela comparam os totais. PSA e TV seguem com categorias em todos os períodos.
 
+## Limpeza de dispositivo (desde a v1.7.0)
+
+Ação nova do Magic (limpeza de **HGU** e **STB**; ATA quando existir). Campos **opcionais** do `dados.json`, lidos pelo MAPI direto do .242 (`limpezahgu`, módulo `limpeza_dispositivo.py`; desligada por padrão no MAPI com
+`CHECKLIST_APP_LIMPEZA`): `magic_limpeza` (`{SUCESSO, NENHUM, FALHA, TOTAL, HGU, STB, ATA}` de hoje), `magic_limpeza_hist` (mesmo formato das frentes VLAN/PSA/TV, categorias Sucesso / Nenhum equipamento / Falha em todos os períodos)
+e `limpeza_detalhe` (`{tipos:{TIPO:{SUCESSO, NENHUM, FALHA, TOTAL, PENDENCIAS}}, motivos:[{motivo, qtd}]}`). **Só contagens: nunca serial, designador nem mensagem.** `servicos.js` (`limpeza`, `frentesMagic`) valida e calcula;
+`secLimpeza()` em `app.js` desenha o bloco "Limpeza de dispositivo · hoje" na aba Magic (cartões, por equipamento, motivos de falha) e o botão **Limpeza** do comparativo. **Sem os campos (ligada só no MAPI) não aparece nada**
+(nem o botão). O texto de compartilhar ganha uma linha; a imagem de compartilhar ainda não leva a limpeza.
+
 ## Formato do JSON aberto (o que a tela usa)
 
 `{v:1, coletado_em, fonte_id, fila:{aguardando, executando}, aguardando_frente, execucao_frente, hoje_frente, rede_magic ({FRENTE: n}),
