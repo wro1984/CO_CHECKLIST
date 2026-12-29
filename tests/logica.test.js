@@ -126,3 +126,10 @@ test('texto para compartilhar: hora do coletor, números e eventos', () => {
   assert.ok(L.textoCompartilhar(Object.assign({}, d, { eventos: { dias: 7, abertos: [], historico: [] } }), 0).includes('✅ Nenhum evento aberto'));
   assert.ok(!L.textoCompartilhar({ coletado_em: '2026-11-12T15:05:02-03:00' }, 0).includes('evento'));
 });
+
+test('compartilhar: a linha da limpeza de dispositivo só aparece com o bloco do MAPI e não leva detalhe de cliente', () => {
+  const sem = L.textoCompartilhar(d('09:00', {}), Date.now());
+  assert.ok(!sem.includes('Limpeza de dispositivo'));
+  const com = L.textoCompartilhar(d('09:00', { magic_limpeza: { SUCESSO: 4, NENHUM: 3, FALHA: 7, TOTAL: 14 } }), Date.now());
+  assert.ok(com.includes('Limpeza de dispositivo hoje: 14 (sucesso 4 · equip. não encontrado 3 · falha 7)'));
+});

@@ -133,3 +133,60 @@ test('magic: histórico só por total (D-7/14/21 da VLAN) não vira filtro por c
   assert.strictEqual(S.soPorTotal({ HOJE: { Total: [[0, 1]] }, D7: { Total: [[0, 1]] } }), false);   // tudo Total: nada a esconder
   assert.strictEqual(S.soPorTotal(null), false);
 });
+
+// ---------- Limpeza de dispositivo (HGU/STB) ----------
+const LIMPEZA = {
+  magic_limpeza: { SUCESSO: 4, NENHUM: 3, FALHA: 7, TOTAL: 14, HGU: 5, STB: 2, ATA: 1 },
+  limpeza_detalhe: { v: 1, dia: '2026-12-29', gerado_em: '2026-12-29T08:35:00', tipos: {
+    HGU: { SUCESSO: 2, NENHUM: 3, FALHA: 0, TOTAL: 5, PENDENCIAS: 1 }, STB: { SUCESSO: 1, NENHUM: 0, FALHA: 1, TOTAL: 2, PENDENCIAS: 0 },
+    'N/I': { SUCESSO: 0, NENHUM: 0, FALHA: 6, TOTAL: 6, PENDENCIAS: 0 } },
+    motivos: [{ motivo: 'ACS: timeout', qtd: 1 }, { motivo: 'SDU: 401 não autorizado', qtd: 6 }] } };
+
+test('limpeza: totais, por tipo e motivos ordenados com % das falhas', () => {
+  const x = S.limpeza(LIMPEZA);
+  assert.deepStrictEqual(x.tot, { SUCESSO: 4, NENHUM: 3, FALHA: 7, TOTAL: 14 });
+  assert.strictEqual(x.pctFalha, 0.5);
+  assert.deepStrictEqual(x.tipos.map(t => t.nome), ['HGU', 'STB', 'Tipo não informado']);
+  assert.strictEqual(x.tipos[0].PENDENCIAS, 1);
+  assert.deepStrictEqual(x.motivos.map(m => m.motivo), ['SDU: 401 não autorizado', 'ACS: timeout']);   // do maior para o menor
+  assert.strictEqual(x.motivos[0].pct, 6 / 7);
+  assert.strictEqual(x.dia, '2026-12-29');
+});
+
+test('limpeza: sem o bloco, ou com número inválido, não há tela (o app antigo/ligado só no MAPI segue sem)', () => {
+  assert.strictEqual(S.limpeza(null), null);
+  assert.strictEqual(S.limpeza({}), null);
+  assert.strictEqual(S.limpeza({ magic_limpeza: { SUCESSO: 1, NENHUM: 0, FALHA: '2', TOTAL: 3 } }), null);
+  assert.strictEqual(S.limpeza({ magic_limpeza: { SUCESSO: -1, NENHUM: 0, FALHA: 0, TOTAL: 0 } }), null);
+});
+
+test('limpeza: só o total (sem detalhe) ainda mostra os cartões; dia sem execução não divide por zero', () => {
+  const x = S.limpeza({ magic_limpeza: { SUCESSO: 0, NENHUM: 0, FALHA: 0, TOTAL: 0 } });
+  assert.strictEqual(x.pctFalha, null);
+  assert.deepStrictEqual([x.tipos.length, x.motivos.length], [0, 0]);
+  assert.strictEqual(S.limpeza({ magic_limpeza: { SUCESSO: 1, NENHUM: 0, FALHA: 0, TOTAL: 1 } }).motivos.length, 0);
+});
+
+test('limpeza: lixo no detalhe não derruba a tela', () => {
+  const x = S.limpeza({ magic_limpeza: LIMPEZA.magic_limpeza, limpeza_detalhe: { tipos: { HGU: null, STB: { TOTAL: 'x' } }, motivos: [null, { motivo: 3, qtd: 1 }, { motivo: 'ok', qtd: -1 }] } });
+  assert.strictEqual(x.tipos.length, 2);
+  assert.strictEqual(x.tipos[1].TOTAL, 0);
+  assert.strictEqual(x.motivos.length, 0);
+});
+
+test('limpeza: o botão do comparativo só existe quando o MAPI manda os dados', () => {
+  assert.deepStrictEqual(S.frentesMagic({}).map(f => f[0]), ['vlan', 'psa', 'tv']);
+  assert.deepStrictEqual(S.frentesMagic(null).map(f => f[0]), ['vlan', 'psa', 'tv']);
+  assert.deepStrictEqual(S.frentesMagic(LIMPEZA).map(f => f[0]), ['vlan', 'psa', 'tv', 'limpeza']);
+  assert.deepStrictEqual(S.frentesMagic({ magic_limpeza_hist: { HOJE: { Sucesso: [[1, 2]] } } }).map(f => f[0]), ['vlan', 'psa', 'tv', 'limpeza']);
+});
+
+test('limpeza: o comparativo usa o mesmo formato das outras frentes (histórico com categorias em todos os períodos)', () => {
+  const H = { HOJE: { Sucesso: [[31, 2], [32, 1]], Falha: [[32, 5]] }, D7: { Sucesso: [[32, 4]], Falha: [[33, 2]] } };
+  assert.strictEqual(S.soPorTotal(H), false);
+  assert.deepStrictEqual(S.categoriasFiltro(H), ['Sucesso', 'Falha']);
+  const c = S.comparativo(H, null, '2026-12-29T08:20:00');                    // 08:20 = bloco 33
+  assert.strictEqual(c.find(x => x.periodo === 'HOJE').total, 8);
+  assert.strictEqual(c.find(x => x.periodo === 'D7').total, 6);
+  assert.strictEqual(S.comparativo(H, 'Falha', '2026-12-29T08:20:00').find(x => x.periodo === 'HOJE').total, 5);
+});

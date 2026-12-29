@@ -70,7 +70,34 @@
   // ---------- Magic ----------
   const PERIODOS = ['HOJE', 'D7', 'D14', 'D21'];
   const NOME_PERIODO = { HOJE: 'Hoje', D7: 'Há 7 dias', D14: 'Há 14 dias', D21: 'Há 21 dias' };
-  const FRENTES_MAGIC = [['vlan', 'VLAN'], ['psa', 'PSA'], ['tv', 'TV']];
+  const FRENTES_MAGIC = [['vlan', 'VLAN'], ['psa', 'PSA'], ['tv', 'TV'], ['limpeza', 'Limpeza']];
+
+  /** Frentes do comparativo: VLAN, PSA e TV sempre; a Limpeza SÓ quando o MAPI mandou os dados dela (desligada no MAPI = sem botão). */
+  const frentesMagic = d => FRENTES_MAGIC.filter(([k]) => k !== 'limpeza' || !!(d && (d.magic_limpeza || d.magic_limpeza_hist)));
+
+  // ---------- Limpeza de dispositivo (ação do Magic: HGU e STB; ATA quando existir) ----------
+  const NOME_TIPO = { HGU: 'HGU', STB: 'STB', ATA: 'ATA', OUTROS: 'Outros', 'N/I': 'Tipo não informado' };
+  const nat = v => Number.isInteger(v) && v >= 0;
+
+  /**
+   * Limpeza de hoje a partir de `magic_limpeza` (totais) e `limpeza_detalhe` (por tipo e motivos de falha; opcional).
+   * -> {tot:{SUCESSO, NENHUM, FALHA, TOTAL}, pctFalha, tipos:[{tipo, nome, SUCESSO, NENHUM, FALHA, TOTAL, PENDENCIAS}], motivos:[{motivo, qtd, pct}], dia} ou null.
+   * Sem serial nem mensagem: o MAPI só manda contagens.
+   */
+  function limpeza(d) {
+    const m = d && d.magic_limpeza;
+    if (!m || !['SUCESSO', 'NENHUM', 'FALHA', 'TOTAL'].every(k => nat(m[k]))) return null;
+    const det = d.limpeza_detalhe || {};
+    const tipos = Object.keys(det.tipos || {}).map(t => {
+      const x = det.tipos[t] || {};
+      return { tipo: t, nome: NOME_TIPO[t] || String(t), SUCESSO: nat(x.SUCESSO) ? x.SUCESSO : 0, NENHUM: nat(x.NENHUM) ? x.NENHUM : 0,
+        FALHA: nat(x.FALHA) ? x.FALHA : 0, TOTAL: nat(x.TOTAL) ? x.TOTAL : 0, PENDENCIAS: nat(x.PENDENCIAS) ? x.PENDENCIAS : 0 };
+    });
+    const falhas = m.FALHA;
+    const motivos = (Array.isArray(det.motivos) ? det.motivos : []).filter(x => x && typeof x.motivo === 'string' && nat(x.qtd))
+      .map(x => ({ motivo: x.motivo, qtd: x.qtd, pct: falhas > 0 ? x.qtd / falhas : null })).sort((a, b) => b.qtd - a.qtd);
+    return { tot: { SUCESSO: m.SUCESSO, NENHUM: m.NENHUM, FALHA: m.FALHA, TOTAL: m.TOTAL }, pctFalha: m.TOTAL > 0 ? m.FALHA / m.TOTAL : null, tipos, motivos, dia: det.dia || null };
+  }
 
   /** Categorias que aparecem no histórico (ordem de aparição em HOJE, depois as dos outros dias). */
   function categorias(hist) {
@@ -137,7 +164,7 @@
   /** Percentual de um item do dia ("Carga OK" 40 de 100) em %, ou null. */
   const parteDoTotal = (v, total) => (total > 0 && v != null ? 100 * v / total : null);
 
-  const api = { manobra, manobraPontos, ehDeHoje, robo, EXITO, categorias, soPorTotal, categoriasFiltro, vetor, slotAgora, comparativo, seriesLinhas, rotulosSlots, parteDoTotal, ns,
+  const api = { manobra, manobraPontos, ehDeHoje, robo, EXITO, limpeza, frentesMagic, categorias, soPorTotal, categoriasFiltro, vetor, slotAgora, comparativo, seriesLinhas, rotulosSlots, parteDoTotal, ns,
     PERIODOS, NOME_PERIODO, FRENTES_MAGIC };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CKAServicos = api;
 })(typeof self !== 'undefined' ? self : globalThis);
